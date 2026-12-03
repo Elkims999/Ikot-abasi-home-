@@ -1,0 +1,443 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'nsikanalbert247@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 60 &&
+             data.role in ['seeker', 'owner', 'agent'] &&
+             (!('agencyName' in data) || (data.agencyName is string && data.agencyName.size() <= 80)) &&
+             data.verificationStatus in ['unverified', 'pending', 'verified', 'rejected'] &&
+             data.preferredTheme in ['auto', 'light', 'dark'] &&
+             data.reducedMotion is bool &&
+             data.preferredCurrency in ['NGN', 'USD', 'GBP'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidIkotAbasiCoordinate(lat, lng) {
+      // Authoritative bounding envelope for Ikot Abasi LGA, Akwa Ibom State, Nigeria
+      // Exact polygon ray-casting is additionally enforced before submission
+      return (lat is float || lat is int) &&
+             (lng is float || lng is int) &&
+             lat >= 4.50 && lat <= 4.72 &&
+             lng >= 7.47 && lng <= 7.85;
+    }
+
+    function isValidListing(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 60 &&
+             data.ownerRole in ['owner', 'agent'] &&
+             data.title is string && data.title.size() >= 5 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+             data.purpose in ['rent', 'sale', 'shortlet', 'lease'] &&
+             data.propertyType in ['House', 'Apartment', 'Duplex', 'Land', 'Commercial'] &&
+             data.community is string && data.community.size() >= 2 && data.community.size() <= 80 &&
+             data.addressText is string && data.addressText.size() >= 3 && data.addressText.size() <= 200 &&
+             data.approximateOnly is bool &&
+             isValidIkotAbasiCoordinate(data.latitude, data.longitude) &&
+             data.boundaryVersion is string && data.boundaryVersion.size() >= 3 && data.boundaryVersion.size() <= 40 &&
+             data.priceNgn is int && data.priceNgn > 0 && data.priceNgn <= 50000000000 &&
+             data.rentFrequency in ['yearly', 'monthly', 'nightly', 'one_time'] &&
+             data.priceNegotiable is bool &&
+             data.agencyFeeNgn is int && data.agencyFeeNgn >= 0 && data.agencyFeeNgn <= 5000000000 &&
+             data.cautionFeeNgn is int && data.cautionFeeNgn >= 0 && data.cautionFeeNgn <= 5000000000 &&
+             data.serviceChargeNgn is int && data.serviceChargeNgn >= 0 && data.serviceChargeNgn <= 5000000000 &&
+             data.bedrooms is int && data.bedrooms >= 0 && data.bedrooms <= 30 &&
+             data.bathrooms is int && data.bathrooms >= 0 && data.bathrooms <= 30 &&
+             data.furnishing in ['furnished', 'partially_furnished', 'unfurnished'] &&
+             data.conditionLabel in ['newly_built', 'renovated', 'well_maintained', 'plot_cleared'] &&
+             data.availabilityStatus in ['available', 'reserved', 'let', 'sold', 'paused'] &&
+             data.moderationStatus in ['approved', 'pending_review', 'changes_requested', 'rejected', 'suspended'] &&
+             data.verificationTier in ['none', 'identity_verified', 'property_inspected'] &&
+             data.featured is bool &&
+             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 120 &&
+             data.amenities is list && data.amenities.size() <= 15 &&
+             (data.amenities.size() == 0 || data.amenities[0] is string) &&
+             data.viewCount is int && data.viewCount >= 0 &&
+             data.enquiryCount is int && data.enquiryCount >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFavourite(data, expectedUserId, expectedListingId) {
+      return data.userId == expectedUserId &&
+             data.listingId == expectedListingId &&
+             data.shortlistFolder in ['Saved', 'Visit this week', 'Maybe later'] &&
+             data.privateNote is string && data.privateNote.size() <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEnquiry(data) {
+      return data.listingId is string && isValidId(data.listingId) &&
+             data.listingTitle is string && data.listingTitle.size() >= 3 && data.listingTitle.size() <= 120 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.participantIds is list && data.participantIds.size() == 2 &&
+             data.participantIds[0] is string && data.participantIds[1] is string &&
+             data.enquiryType in ['availability', 'viewing', 'negotiation', 'details'] &&
+             data.message is string && data.message.size() >= 3 && data.message.size() <= 1000 &&
+             data.preferredDate is string && data.preferredDate.size() <= 40 &&
+             data.preferredWindow is string && data.preferredWindow.size() <= 40 &&
+             data.appointmentStatus in ['none', 'requested', 'confirmed', 'rescheduled', 'completed', 'cancelled'] &&
+             data.ownerReply is string && data.ownerReply.size() <= 1000 &&
+             data.status in ['open', 'replied', 'archived'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReport(data) {
+      return data.listingId is string && isValidId(data.listingId) &&
+             data.listingTitle is string && data.listingTitle.size() >= 3 && data.listingTitle.size() <= 120 &&
+             data.reporterId is string && data.reporterId.size() >= 1 && data.reporterId.size() <= 128 &&
+             data.reason in ['scam', 'wrong_price', 'unavailable', 'outside_ikot_abasi', 'impersonation'] &&
+             data.details is string && data.details.size() >= 5 && data.details.size() <= 1000 &&
+             data.severity in ['high', 'medium', 'low'] &&
+             data.status in ['open', 'investigating', 'resolved', 'dismissed'] &&
+             data.resolutionNote is string && data.resolutionNote.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data, expectedUserId) {
+      return data.userId == expectedUserId &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 400 &&
+             data.category in ['enquiry', 'appointment', 'moderation', 'system'] &&
+             data.listingId is string && data.listingId.size() <= 128 &&
+             data.read is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBoundaryVersion(data) {
+      return data.versionTag is string && data.versionTag.size() >= 3 && data.versionTag.size() <= 40 &&
+             data.lgaName == 'Ikot Abasi' &&
+             data.stateName == 'Akwa Ibom' &&
+             data.source is string && data.source.size() >= 3 && data.source.size() <= 120 &&
+             data.active is bool &&
+             data.polygonVertexCount is int && data.polygonVertexCount >= 4 && data.polygonVertexCount <= 500 &&
+             data.updatedBy is string && data.updatedBy.size() >= 2 && data.updatedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /admins/{userId} {
+      allow get: if isOwner(userId);
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().verificationStatus in ['unverified', 'pending'] &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'verificationStatus', 'preferredTheme', 'reducedMotion', 'preferredCurrency', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'role', 'agencyName', 'verificationStatus', 'preferredTheme', 'reducedMotion', 'preferredCurrency', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'role', 'updatedAt'])) ||
+                         (isOwner(userId) &&
+                           (incoming().verificationStatus == existing().verificationStatus || incoming().verificationStatus == 'pending') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'agencyName', 'verificationStatus', 'preferredTheme', 'reducedMotion', 'preferredCurrency', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isOwner(userId);
+
+      match /favourites/{listingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(listingId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(listingId) &&
+                         incoming().keys().hasAll(['userId', 'listingId', 'shortlistFolder', 'privateNote', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'listingId', 'shortlistFolder', 'privateNote', 'createdAt', 'updatedAt']) &&
+                         isValidFavourite(incoming(), userId, listingId) &&
+                         exists(/databases/$(database)/documents/listings/$(listingId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(listingId) &&
+                         isValidFavourite(incoming(), userId, listingId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().listingId == existing().listingId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['shortlistFolder', 'privateNote', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(listingId);
+      }
+
+      match /notifications/{notificationId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(notificationId);
+
+        allow create: if (isOwner(userId) || isAdmin()) &&
+                         isValidId(notificationId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'body', 'category', 'listingId', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'body', 'category', 'listingId', 'read', 'createdAt', 'updatedAt']) &&
+                         isValidNotification(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+
+    match /listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) && (
+        existing().moderationStatus == 'approved' ||
+        existing().ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.moderationStatus == 'approved' ||
+        resource.data.ownerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'ownerName', 'ownerRole', 'title', 'description', 'purpose', 'propertyType',
+                         'community', 'addressText', 'approximateOnly', 'latitude', 'longitude', 'boundaryVersion',
+                         'priceNgn', 'rentFrequency', 'priceNegotiable', 'agencyFeeNgn', 'cautionFeeNgn',
+                         'serviceChargeNgn', 'bedrooms', 'bathrooms', 'furnishing', 'conditionLabel',
+                         'availabilityStatus', 'moderationStatus', 'verificationTier', 'featured', 'imageKey',
+                         'amenities', 'viewCount', 'enquiryCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'ownerName', 'ownerRole', 'title', 'description', 'purpose', 'propertyType',
+                         'community', 'addressText', 'approximateOnly', 'latitude', 'longitude', 'boundaryVersion',
+                         'priceNgn', 'rentFrequency', 'priceNegotiable', 'agencyFeeNgn', 'cautionFeeNgn',
+                         'serviceChargeNgn', 'bedrooms', 'bathrooms', 'furnishing', 'conditionLabel',
+                         'availabilityStatus', 'moderationStatus', 'verificationTier', 'featured', 'imageKey',
+                         'amenities', 'viewCount', 'enquiryCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidListing(incoming()) &&
+                       (
+                         isAdmin() ||
+                         (
+                           incoming().ownerId == request.auth.uid &&
+                           incoming().moderationStatus == 'pending_review' &&
+                           incoming().verificationTier == 'none' &&
+                           incoming().featured == false &&
+                           incoming().viewCount == 0 &&
+                           incoming().enquiryCount == 0
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidListing(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+                           'moderationStatus', 'verificationTier', 'featured', 'availabilityStatus', 'updatedAt'
+                         ])) ||
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           existing().moderationStatus != 'suspended' &&
+                           incoming().verificationTier == existing().verificationTier &&
+                           incoming().featured == existing().featured &&
+                           incoming().viewCount == existing().viewCount &&
+                           incoming().enquiryCount == existing().enquiryCount &&
+                           (
+                             incoming().moderationStatus == 'pending_review' ||
+                             (
+                               incoming().moderationStatus == existing().moderationStatus &&
+                               incoming().priceNgn == existing().priceNgn &&
+                               incoming().latitude == existing().latitude &&
+                               incoming().longitude == existing().longitude &&
+                               incoming().addressText == existing().addressText
+                             )
+                           ) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'description', 'purpose', 'propertyType', 'community', 'addressText',
+                             'approximateOnly', 'latitude', 'longitude', 'boundaryVersion', 'priceNgn',
+                             'rentFrequency', 'priceNegotiable', 'agencyFeeNgn', 'cautionFeeNgn',
+                             'serviceChargeNgn', 'bedrooms', 'bathrooms', 'furnishing', 'conditionLabel',
+                             'availabilityStatus', 'moderationStatus', 'imageKey', 'amenities', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['viewCount', 'updatedAt']) &&
+                           incoming().viewCount == existing().viewCount + 1
+                         ) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['enquiryCount', 'updatedAt']) &&
+                           incoming().enquiryCount == existing().enquiryCount + 1
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(listingId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get: if isSignedIn() && isValidId(enquiryId) && (
+        request.auth.uid in existing().participantIds || isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.participantIds || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(enquiryId) &&
+                       incoming().keys().hasAll([
+                         'listingId', 'listingTitle', 'senderId', 'senderName', 'ownerId', 'participantIds',
+                         'enquiryType', 'message', 'preferredDate', 'preferredWindow', 'appointmentStatus',
+                         'ownerReply', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'listingId', 'listingTitle', 'senderId', 'senderName', 'ownerId', 'participantIds',
+                         'enquiryType', 'message', 'preferredDate', 'preferredWindow', 'appointmentStatus',
+                         'ownerReply', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEnquiry(incoming()) &&
+                       incoming().senderId == request.auth.uid &&
+                       request.auth.uid in incoming().participantIds &&
+                       incoming().ownerId in incoming().participantIds &&
+                       incoming().status == 'open' &&
+                       incoming().ownerReply == '' &&
+                       exists(/databases/$(database)/documents/listings/$(incoming().listingId)) &&
+                       get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.ownerId == incoming().ownerId;
+
+      allow update: if isSignedIn() &&
+                       isValidId(enquiryId) &&
+                       isValidEnquiry(incoming()) &&
+                       incoming().senderId == existing().senderId &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().listingId == existing().listingId &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == existing().ownerId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['ownerReply', 'appointmentStatus', 'status', 'updatedAt'])
+                         ) ||
+                         (
+                           request.auth.uid == existing().senderId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['appointmentStatus', 'status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (
+        existing().reporterId == request.auth.uid || isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.reporterId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().keys().hasAll([
+                         'listingId', 'listingTitle', 'reporterId', 'reason', 'details',
+                         'severity', 'status', 'resolutionNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'listingId', 'listingTitle', 'reporterId', 'reason', 'details',
+                         'severity', 'status', 'resolutionNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidReport(incoming()) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().resolutionNote == '' &&
+                       exists(/databases/$(database)/documents/listings/$(incoming().listingId));
+
+      allow update: if isAdmin() &&
+                       isValidId(reportId) &&
+                       isValidReport(incoming()) &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().listingId == existing().listingId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'severity', 'resolutionNote', 'updatedAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    match /boundary_versions/{versionId} {
+      allow get: if isSignedIn() && isValidId(versionId);
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(versionId) &&
+                       incoming().keys().hasAll(['versionTag', 'lgaName', 'stateName', 'source', 'active', 'polygonVertexCount', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['versionTag', 'lgaName', 'stateName', 'source', 'active', 'polygonVertexCount', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       isValidBoundaryVersion(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(versionId) &&
+                       isValidBoundaryVersion(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['active', 'source', 'polygonVertexCount', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(versionId);
+    }
+  }
+}

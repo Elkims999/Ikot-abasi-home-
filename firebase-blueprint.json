@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "IKOT HOMES user account profile and display preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "role": { "type": "string", "enum": ["seeker", "owner", "agent"], "description": "Active workspace mode." },
+        "agencyName": { "type": "string", "description": "Optional registered agency name." },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"], "description": "Identity verification state managed by moderation." },
+        "preferredTheme": { "type": "string", "enum": ["auto", "light", "dark"], "description": "Monochrome theme preference." },
+        "reducedMotion": { "type": "boolean", "description": "Accessibility reduced motion preference." },
+        "preferredCurrency": { "type": "string", "enum": ["NGN", "USD", "GBP"], "description": "Display currency preference with NGN default." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "role", "verificationStatus", "preferredTheme", "reducedMotion", "preferredCurrency", "createdAt", "updatedAt"]
+    },
+    "PropertyListing": {
+      "title": "PropertyListing",
+      "description": "Verified or pending property listing geofenced strictly inside Ikot Abasi LGA, Akwa Ibom State.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner or agent Firebase UID." },
+        "ownerName": { "type": "string", "description": "Public owner or agent display name." },
+        "ownerRole": { "type": "string", "enum": ["owner", "agent"], "description": "Publisher capacity." },
+        "title": { "type": "string", "description": "Property headline." },
+        "description": { "type": "string", "description": "Detailed property description." },
+        "purpose": { "type": "string", "enum": ["rent", "sale", "shortlet", "lease"], "description": "Listing transaction purpose." },
+        "propertyType": { "type": "string", "enum": ["House", "Apartment", "Duplex", "Land", "Commercial"], "description": "Property category." },
+        "community": { "type": "string", "description": "Ikot Abasi community or ward label." },
+        "addressText": { "type": "string", "description": "Street or landmark description inside Ikot Abasi." },
+        "approximateOnly": { "type": "boolean", "description": "Privacy mode masking exact coordinates publicly." },
+        "latitude": { "type": "number", "description": "Latitude within Ikot Abasi LGA polygon." },
+        "longitude": { "type": "number", "description": "Longitude within Ikot Abasi LGA polygon." },
+        "boundaryVersion": { "type": "string", "description": "Authoritative Ikot Abasi boundary version tag." },
+        "priceNgn": { "type": "integer", "description": "Base price in Nigerian Naira." },
+        "rentFrequency": { "type": "string", "enum": ["yearly", "monthly", "nightly", "one_time"], "description": "Payment frequency." },
+        "priceNegotiable": { "type": "boolean", "description": "Whether price is negotiable." },
+        "agencyFeeNgn": { "type": "integer", "description": "Transparent agency fee in NGN." },
+        "cautionFeeNgn": { "type": "integer", "description": "Transparent refundable caution deposit in NGN." },
+        "serviceChargeNgn": { "type": "integer", "description": "Transparent annual/monthly service charge in NGN." },
+        "bedrooms": { "type": "integer", "description": "Number of bedrooms." },
+        "bathrooms": { "type": "integer", "description": "Number of bathrooms." },
+        "furnishing": { "type": "string", "enum": ["furnished", "partially_furnished", "unfurnished"], "description": "Furnishing status." },
+        "conditionLabel": { "type": "string", "enum": ["newly_built", "renovated", "well_maintained", "plot_cleared"], "description": "Physical property condition." },
+        "availabilityStatus": { "type": "string", "enum": ["available", "reserved", "let", "sold", "paused"], "description": "Availability status." },
+        "moderationStatus": { "type": "string", "enum": ["approved", "pending_review", "changes_requested", "rejected", "suspended"], "description": "Admin moderation state." },
+        "verificationTier": { "type": "string", "enum": ["none", "identity_verified", "property_inspected"], "description": "Verification badge tier." },
+        "featured": { "type": "boolean", "description": "Featured placement flag controlled by admin." },
+        "imageKey": { "type": "string", "description": "Bundled drawable key or uploaded media reference." },
+        "amenities": { "type": "array", "description": "List of property amenities (max 15)." },
+        "viewCount": { "type": "integer", "description": "Aggregated listing detail views." },
+        "enquiryCount": { "type": "integer", "description": "Aggregated enquiry count." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "ownerId", "ownerName", "ownerRole", "title", "description", "purpose", "propertyType",
+        "community", "addressText", "approximateOnly", "latitude", "longitude", "boundaryVersion",
+        "priceNgn", "rentFrequency", "priceNegotiable", "agencyFeeNgn", "cautionFeeNgn",
+        "serviceChargeNgn", "bedrooms", "bathrooms", "furnishing", "conditionLabel",
+        "availabilityStatus", "moderationStatus", "verificationTier", "featured", "imageKey",
+        "amenities", "viewCount", "enquiryCount", "createdAt", "updatedAt"
+      ]
+    },
+    "FavouriteEntry": {
+      "title": "FavouriteEntry",
+      "description": "User-saved property shortlist entry with folder and private note.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "listingId": { "type": "string" },
+        "shortlistFolder": { "type": "string", "enum": ["Saved", "Visit this week", "Maybe later"] },
+        "privateNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "listingId", "shortlistFolder", "privateNote", "createdAt", "updatedAt"]
+    },
+    "EnquiryMessage": {
+      "title": "EnquiryMessage",
+      "description": "Enquiry and viewing appointment thread linked to a property listing.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string" },
+        "listingTitle": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "enquiryType": { "type": "string", "enum": ["availability", "viewing", "negotiation", "details"] },
+        "message": { "type": "string" },
+        "preferredDate": { "type": "string" },
+        "preferredWindow": { "type": "string" },
+        "appointmentStatus": { "type": "string", "enum": ["none", "requested", "confirmed", "rescheduled", "completed", "cancelled"] },
+        "ownerReply": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "replied", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "listingId", "listingTitle", "senderId", "senderName", "ownerId", "participantIds",
+        "enquiryType", "message", "preferredDate", "preferredWindow", "appointmentStatus",
+        "ownerReply", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "User-submitted fraud, inaccuracy, or out-of-boundary report.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string" },
+        "listingTitle": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "reason": { "type": "string", "enum": ["scam", "wrong_price", "unavailable", "outside_ikot_abasi", "impersonation"] },
+        "details": { "type": "string" },
+        "severity": { "type": "string", "enum": ["high", "medium", "low"] },
+        "status": { "type": "string", "enum": ["open", "investigating", "resolved", "dismissed"] },
+        "resolutionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["listingId", "listingTitle", "reporterId", "reason", "details", "severity", "status", "resolutionNote", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notification item scoped to a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["enquiry", "appointment", "moderation", "system"] },
+        "listingId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "category", "listingId", "read", "createdAt", "updatedAt"]
+    },
+    "BoundaryVersion": {
+      "title": "BoundaryVersion",
+      "description": "Authoritative Ikot Abasi LGA geofence boundary provenance record.",
+      "type": "object",
+      "properties": {
+        "versionTag": { "type": "string" },
+        "lgaName": { "type": "string" },
+        "stateName": { "type": "string" },
+        "source": { "type": "string" },
+        "active": { "type": "boolean" },
+        "polygonVertexCount": { "type": "integer" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["versionTag", "lgaName", "stateName", "source", "active", "polygonVertexCount", "updatedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and display preferences isolated per user."
+    },
+    "/users/{userId}/favourites/{listingId}": {
+      "schema": { "$ref": "#/entities/FavouriteEntry" },
+      "description": "Saved property shortlists and private notes per user."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "In-app notifications scoped per user."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/PropertyListing" },
+      "description": "Property listings strictly within Ikot Abasi LGA."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/EnquiryMessage" },
+      "description": "Enquiry and viewing appointment threads shared between seeker and owner."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Fraud and moderation reports."
+    },
+    "/boundary_versions/{versionId}": {
+      "schema": { "$ref": "#/entities/BoundaryVersion" },
+      "description": "Ikot Abasi LGA boundary version provenance records."
+    }
+  }
+}
