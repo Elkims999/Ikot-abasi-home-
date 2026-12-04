@@ -1,4 +1,4 @@
-name: KNART HOMES Android APK Build & Release
+Name: KNART HOMES Android APK Build & Release
 
 on:
   push:
@@ -41,6 +41,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 cmdline-tools;latest'
 
       - name: Prepare debug keystore from repository base64
         run: |
@@ -154,6 +156,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 cmdline-tools;latest'
 
       - name: Decode signing keystore and optional google-services.json
         env:
