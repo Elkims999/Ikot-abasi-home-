@@ -138,7 +138,7 @@ fun PropertyDetailScreen(
                 Row {
                     IconButton(
                         onClick = {
-                            val shareText = "${listing.title} — ${formatCurrency(listing.priceNgn, currency)}${frequencyLabel(listing.rentFrequency)} in ${listing.community}, Ikot Abasi (IKOT HOMES)"
+                            val shareText = "${listing.title} — ${formatCurrency(listing.priceNgn, currency)}${frequencyLabel(listing.rentFrequency)} in ${listing.community}, Ikot Abasi (KNART HOMES)"
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 putExtra(Intent.EXTRA_TEXT, shareText)
                                 type = "text/plain"

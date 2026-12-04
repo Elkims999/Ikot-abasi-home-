@@ -1,6 +1,6 @@
 {
-  "name": "IKOT HOMES",
-  "description": "Verified monochrome Liquid Glass property marketplace for Ikot Abasi LGA, Akwa Ibom State.",
+  "name": "KNART HOMES",
+  "description": "KNART HOMES — Verified monochrome Liquid Glass property marketplace for Ikot Abasi LGA, Akwa Ibom State.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

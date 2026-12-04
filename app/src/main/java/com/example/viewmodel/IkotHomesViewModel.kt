@@ -196,7 +196,7 @@ class IkotHomesViewModel(
 
     init {
         viewModelScope.launch {
-            repository.ensureUserProfile(currentUser.displayName ?: "IKOT Member")
+            repository.ensureUserProfile(currentUser.displayName ?: "Knart Member")
             if (isAdmin) {
                 val approvedSnap = (firestoreApprovedState.value as? UiState.Success)?.data
                 if (approvedSnap.isNullOrEmpty()) {
@@ -458,7 +458,7 @@ class IkotHomesViewModel(
                     listingId = listing.id,
                     listingTitle = listing.title,
                     senderId = currentUserId,
-                    senderName = currentUser.displayName ?: "IKOT Seeker",
+                    senderName = currentUser.displayName ?: "Knart Seeker",
                     ownerId = listing.ownerId,
                     participantIds = listOf(currentUserId, listing.ownerId),
                     enquiryType = enquiryType,
@@ -504,7 +504,7 @@ class IkotHomesViewModel(
         viewModelScope.launch {
             val res = repository.submitReport(listing, reason, details)
             if (res.isSuccess) {
-                _feedbackMessage.value = "Report submitted to IKOT HOMES moderation."
+                _feedbackMessage.value = "Report submitted to KNART HOMES moderation."
             } else {
                 val localRep = ModerationReport(
                     id = "local_rep_${System.currentTimeMillis()}",
@@ -547,7 +547,7 @@ class IkotHomesViewModel(
             val amenities = draft.amenitiesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(15)
             val listing = PropertyListing(
                 ownerId = currentUserId,
-                ownerName = profile?.displayName?.ifBlank { currentUser.displayName ?: "IKOT Owner" } ?: "IKOT Owner",
+                ownerName = profile?.displayName?.ifBlank { currentUser.displayName ?: "Knart Owner" } ?: "Knart Owner",
                 ownerRole = if (profile?.role == "agent") "agent" else "owner",
                 title = draft.title,
                 description = draft.description,
@@ -689,7 +689,7 @@ class IkotHomesViewModel(
         val currentProfile = (userProfileState.value as? UiState.Success)?.data ?: return
         val prefs = displayPrefs.value
         repository.updateUserProfile(
-            displayName = currentProfile.displayName.ifBlank { currentUser.displayName ?: "IKOT Member" },
+            displayName = currentProfile.displayName.ifBlank { currentUser.displayName ?: "Knart Member" },
             role = currentProfile.role.ifBlank { "seeker" },
             agencyName = currentProfile.agencyName,
             preferredTheme = preferredTheme ?: prefs.themeMode.value,

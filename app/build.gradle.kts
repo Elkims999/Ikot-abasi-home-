@@ -16,8 +16,14 @@ android {
     applicationId = "com.aistudio.ikothomes.qxmpzk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode =
+        (project.findProperty("versionCode")?.toString()?.toIntOrNull())
+            ?: System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull()
+            ?: 10000
+    versionName =
+        (project.findProperty("versionName")?.toString()?.takeIf { it.isNotBlank() })
+            ?: System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() }
+            ?: "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

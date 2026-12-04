@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.data.ListingDraft
 import com.example.data.LocalDisplayPrefs
 import com.example.geo.IkotAbasiGeofence
@@ -142,7 +143,7 @@ fun ProfileAndDashboardsScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = editableName.ifBlank { "IKOT Member" },
+                                            text = editableName.ifBlank { "Knart Member" },
                                             style = MaterialTheme.typography.headlineSmall
                                         )
                                         Text(
@@ -266,6 +267,32 @@ fun ProfileAndDashboardsScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Sign Out")
                                 }
+                            }
+                        }
+                    }
+
+                    // About KNART HOMES
+                    item {
+                        LiquidGlassCard(modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("About KNART HOMES", style = MaterialTheme.typography.titleMedium)
+                                    MonochromeBadge(text = "v${BuildConfig.VERSION_NAME}")
+                                }
+                                Text(
+                                    text = "KNART HOMES is the verified monochrome property marketplace for Ikot Abasi LGA, Akwa Ibom State, Nigeria — featuring transparent move-in pricing, geofenced listings, and direct owner enquiries.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) • ${BuildConfig.APPLICATION_ID}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -544,7 +571,7 @@ fun ProfileAndDashboardsScreen(
                                             if (isAdmin && rep.status == "open") {
                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     Button(onClick = {
-                                                        onResolveReport(rep.id, "resolved", "Reviewed and actioned by IKOT HOMES moderation.")
+                                                        onResolveReport(rep.id, "resolved", "Reviewed and actioned by KNART HOMES moderation.")
                                                     }) { Text("Resolve") }
                                                     OutlinedButton(onClick = {
                                                         onResolveReport(rep.id, "dismissed", "No policy violation confirmed.")

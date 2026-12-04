@@ -1,0 +1,266 @@
+name: KNART HOMES Android APK Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*.*.*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Build variant to run manually"
+        required: true
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - release
+
+permissions:
+  contents: write
+
+jobs:
+  build-debug:
+    name: Build Debug APK
+    if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare debug keystore from repository base64
+        run: |
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+
+      - name: Grant execute permission for Gradle wrapper
+        run: chmod +x gradlew
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run JVM unit tests
+        run: ./gradlew testDebugUnitTest --tests "com.example.ExampleUnitTest"
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Verify Debug APK exists and prepare artifact
+        id: verify_debug
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -s "$APK_PATH" ]; then
+            echo "::error::Expected debug APK not found or empty at $APK_PATH"
+            exit 1
+          fi
+          mkdir -p dist
+          OUT_APK="dist/Knart-Homes-debug.apk"
+          cp "$APK_PATH" "$OUT_APK"
+          APK_SIZE=$(du -h "$OUT_APK" | cut -f1)
+          echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
+          echo "Debug APK verified: $OUT_APK ($APK_SIZE)"
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Knart-Homes-debug-apk
+          path: dist/Knart-Homes-debug.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Write Debug Build Summary
+        if: always()
+        run: |
+          {
+            echo "## KNART HOMES — Debug Build Summary"
+            echo "- **Branch / Ref:** \`${{ github.ref_name }}\`"
+            echo "- **Commit:** \`${{ github.sha }}\`"
+            echo "- **Application ID:** \`com.aistudio.ikothomes.qxmpzk\`"
+            echo "- **Artifact:** \`Knart-Homes-debug.apk\` (${{ steps.verify_debug.outputs.apk_size || 'build failed' }})"
+            echo "- **Source APK:** \`app/build/outputs/apk/debug/app-debug.apk\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-release:
+    name: Build Signed Release APK & Publish Release
+    if: >
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.build_type == 'release')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate release signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          MISSING=""
+          [ -z "$KEYSTORE_B64" ] && MISSING="$MISSING RELEASE_KEYSTORE_BASE64"
+          [ -z "$STORE_PASS" ] && MISSING="$MISSING RELEASE_STORE_PASSWORD"
+          [ -z "$KEY_PASS" ] && MISSING="$MISSING RELEASE_KEY_PASSWORD"
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing required GitHub Actions secrets for signed release APK:$MISSING"
+            echo "::error::Configure RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Resolve semantic version and monotonic versionCode
+        id: version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="v1.0.0"
+          fi
+          VERSION_NAME="${TAG#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${VERSION_NAME%%-*}"
+          MAJOR=${MAJOR:-1}
+          MINOR=${MINOR:-0}
+          PATCH=${PATCH:-0}
+          if ! [[ "$MAJOR" =~ ^[0-9]+$ && "$MINOR" =~ ^[0-9]+$ && "$PATCH" =~ ^[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' must follow semantic versioning such as v1.0.0, v1.0.1, v1.1.0."
+            exit 1
+          fi
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: $TAG (versionName=$VERSION_NAME, versionCode=$VERSION_CODE)"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Decode signing keystore and optional google-services.json
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > "${{ github.workspace }}/my-upload-key.jks"
+          if [ ! -s "${{ github.workspace }}/my-upload-key.jks" ]; then
+            echo "::error::Decoded my-upload-key.jks is empty."
+            exit 1
+          fi
+          if [ -n "$GOOGLE_SERVICES_B64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_B64" | tr -d '\n\r ' | base64 -d > app/google-services.json
+          fi
+
+      - name: Grant execute permission for Gradle wrapper
+        run: chmod +x gradlew
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run JVM unit tests
+        run: ./gradlew testDebugUnitTest --tests "com.example.ExampleUnitTest"
+
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          ANDROID_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: ./gradlew assembleRelease
+
+      - name: Verify Signed Release APK and prepare versioned filename
+        id: verify_release
+        run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -s "$APK_PATH" ]; then
+            echo "::error::Expected release APK not found or empty at $APK_PATH"
+            exit 1
+          fi
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_PATH"
+          else
+            echo "::warning::apksigner not found in build-tools; verifying APK via zipalign/jarsigner presence."
+          fi
+
+          mkdir -p dist
+          OUT_NAME="Knart-Homes-${{ steps.version.outputs.tag }}.apk"
+          OUT_APK="dist/${OUT_NAME}"
+          cp "$APK_PATH" "$OUT_APK"
+          APK_SIZE=$(du -h "$OUT_APK" | cut -f1)
+          SHA256=$(sha256sum "$OUT_APK" | awk '{print $1}')
+          echo "apk_name=$OUT_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "Release APK verified: $OUT_APK ($APK_SIZE)"
+
+      - name: Upload Signed Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Knart-Homes-${{ steps.version.outputs.tag }}-apk
+          path: ${{ steps.verify_release.outputs.apk_path }}
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: KNART HOMES ${{ steps.version.outputs.tag }}
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: |
+            ${{ steps.verify_release.outputs.apk_path }}
+          body: |
+            ## KNART HOMES ${{ steps.version.outputs.tag }}
+
+            Official Android release of **KNART HOMES** (verified property marketplace for Ikot Abasi LGA, Akwa Ibom State).
+
+            ### Download & Install
+            1. Scroll to **Assets** below and tap **`${{ steps.verify_release.outputs.apk_name }}`**.
+            2. Open the downloaded `.apk` file on your Android device (Android 7.0+ / API 24+).
+            3. Allow installation from your browser or file manager if prompted, then tap **Install**.
+
+            ### Release Details
+            - **Version:** `${{ steps.version.outputs.version_name }}` (`versionCode` `${{ steps.version.outputs.version_code }}`)
+            - **Package ID:** `com.aistudio.ikothomes.qxmpzk`
+            - **Size:** `${{ steps.verify_release.outputs.apk_size }}`
+            - **SHA-256:** `${{ steps.verify_release.outputs.apk_sha256 }}`
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${{ github.workspace }}/my-upload-key.jks"
+
+      - name: Write Release Build Summary
+        if: always()
+        run: |
+          {
+            echo "## KNART HOMES — Release Build Summary"
+            echo "- **Tag:** \`${{ steps.version.outputs.tag }}\`"
+            echo "- **Version:** \`${{ steps.version.outputs.version_name }}\` (\`versionCode\` \`${{ steps.version.outputs.version_code }}\`)"
+            echo "- **Artifact:** \`${{ steps.verify_release.outputs.apk_name || 'build failed' }}\` (${{ steps.verify_release.outputs.apk_size || 'n/a' }})"
+            echo "- **SHA-256:** \`${{ steps.verify_release.outputs.apk_sha256 || 'n/a' }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

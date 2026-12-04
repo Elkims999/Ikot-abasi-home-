@@ -157,7 +157,7 @@ object IkotAbasiGeofence {
         val message = if (inside) {
             "Verified inside Ikot Abasi LGA (${nearest.name}, ${"%.1f".format(distanceKm)} km from Urban Centre)"
         } else {
-            "Outside Ikot Abasi LGA boundary. IKOT HOMES accepts listings exclusively inside Ikot Abasi Local Government Area."
+            "Outside Ikot Abasi LGA boundary. KNART HOMES accepts listings exclusively inside Ikot Abasi Local Government Area."
         }
         return GeofenceCheckResult(
             isInside = inside,

@@ -38,7 +38,7 @@ class IkotHomesRepository(
 
     private fun requireUserId(): String =
         auth.currentUser?.uid
-            ?: throw IllegalStateException("Google Sign-In is required before accessing IKOT HOMES Firestore.")
+            ?: throw IllegalStateException("Google Sign-In is required before accessing KNART HOMES Firestore.")
 
     private fun <T> Flow<T>.wrapFirestoreErrors(
         uid: String,
@@ -78,7 +78,7 @@ class IkotHomesRepository(
             if (!snap.exists()) {
                 val profile = UserProfile(
                     userId = uid,
-                    displayName = displayName.ifBlank { "IKOT Member" }.take(60),
+                    displayName = displayName.ifBlank { "Knart Member" }.take(60),
                     role = "seeker",
                     verificationStatus = "unverified",
                     preferredTheme = "auto",
@@ -112,7 +112,7 @@ class IkotHomesRepository(
             val docRef = db.collection("users").document(uid)
             docPath = docRef.path
             val updates = mutableMapOf<String, Any>(
-                "displayName" to displayName.trim().ifBlank { "IKOT Member" }.take(60),
+                "displayName" to displayName.trim().ifBlank { "Knart Member" }.take(60),
                 "role" to safeRole,
                 "preferredTheme" to preferredTheme,
                 "reducedMotion" to reducedMotion,
@@ -232,7 +232,7 @@ class IkotHomesRepository(
             docPath = docRef.path
             val sanitized = listing.copy(
                 ownerId = uid,
-                ownerName = listing.ownerName.ifBlank { auth.currentUser?.displayName ?: "IKOT Owner" }.take(60),
+                ownerName = listing.ownerName.ifBlank { auth.currentUser?.displayName ?: "Knart Owner" }.take(60),
                 boundaryVersion = IkotAbasiGeofence.ACTIVE_BOUNDARY_VERSION,
                 moderationStatus = if (isAdmin) "approved" else "pending_review",
                 verificationTier = "none",
@@ -418,7 +418,7 @@ class IkotHomesRepository(
 
             val docRef = db.collection("enquiries").document()
             docPath = docRef.path
-            val senderName = auth.currentUser?.displayName?.ifBlank { "IKOT Seeker" } ?: "IKOT Seeker"
+            val senderName = auth.currentUser?.displayName?.ifBlank { "Knart Seeker" } ?: "Knart Seeker"
             val appointmentState = if (enquiryType == "viewing" || preferredDate.isNotBlank()) "requested" else "none"
 
             val payload = mapOf(

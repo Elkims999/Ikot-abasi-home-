@@ -125,7 +125,7 @@ fun AuthScreen(
                             inverted = true
                         )
                         Text(
-                            text = "IKOT HOMES",
+                            text = "KNART HOMES",
                             style = MaterialTheme.typography.displaySmall,
                             color = MaterialTheme.colorScheme.onBackground
                         )

@@ -256,7 +256,7 @@ private fun AuthenticatedIkotShell(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "IKOT HOMES",
+                                text = "KNART HOMES",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                             )
                             MonochromeBadge(text = "IKOT ABASI")
@@ -435,7 +435,7 @@ private fun AuthenticatedIkotShell(
 
                         IkotTab.PROFILE -> ProfileAndDashboardsScreen(
                             userEmail = user.email ?: "",
-                            userDisplayName = user.displayName ?: "IKOT Member",
+                            userDisplayName = user.displayName ?: "Knart Member",
                             isAdmin = vm.isAdmin,
                             userProfile = userProfile,
                             displayPrefs = displayPrefs,

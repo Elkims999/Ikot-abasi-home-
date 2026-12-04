@@ -94,7 +94,7 @@ data class UserProfile(
     fun toCreateMap(): Map<String, Any> {
         val base = mutableMapOf<String, Any>(
             "userId" to userId,
-            "displayName" to displayName.ifBlank { "IKOT Member" }.take(60),
+            "displayName" to displayName.ifBlank { "Knart Member" }.take(60),
             "role" to role.ifBlank { "seeker" },
             "verificationStatus" to verificationStatus.ifBlank { "unverified" },
             "preferredTheme" to preferredTheme.ifBlank { "auto" },
@@ -153,7 +153,7 @@ data class PropertyListing(
 
     fun toCreateMap(): Map<String, Any> = mapOf(
         "ownerId" to ownerId,
-        "ownerName" to ownerName.ifBlank { "IKOT Owner" }.take(60),
+        "ownerName" to ownerName.ifBlank { "Knart Owner" }.take(60),
         "ownerRole" to if (ownerRole == "agent") "agent" else "owner",
         "title" to title.trim().take(120),
         "description" to description.trim().take(2000),

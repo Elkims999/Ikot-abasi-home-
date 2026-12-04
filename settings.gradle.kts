@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "IKOT HOMES"
+rootProject.name = "KNART HOMES"
 
 include(":app")
