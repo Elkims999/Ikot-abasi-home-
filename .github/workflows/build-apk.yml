@@ -1,4 +1,4 @@
-name: KNART HOMES Android APK Build & Release
+Name: KNART HOMES Android APK Build & Release
 
 on:
   push:
@@ -33,16 +33,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 cmdline-tools;latest'
+          packages: 'platform-tools'
+
+      - name: Install Android SDK Packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
 
       - name: Prepare debug keystore from repository base64
         run: |
@@ -57,7 +60,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run JVM unit tests
-        run: ./gradlew testDebugUnitTest --tests "com.example.ExampleUnitTest"
+        run: ./gradlew testDebugUnitTest
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug
@@ -148,16 +151,19 @@ jobs:
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "Resolved release version: $TAG (versionName=$VERSION_NAME, versionCode=$VERSION_CODE)"
 
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 cmdline-tools;latest'
+          packages: 'platform-tools'
+
+      - name: Install Android SDK Packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
 
       - name: Decode signing keystore and optional google-services.json
         env:
@@ -180,7 +186,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run JVM unit tests
-        run: ./gradlew testDebugUnitTest --tests "com.example.ExampleUnitTest"
+        run: ./gradlew testDebugUnitTest
 
       - name: Build Signed Release APK
         env:
