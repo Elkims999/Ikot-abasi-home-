@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -26,8 +27,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LocationOn
@@ -143,7 +144,11 @@ fun PropertyDetailScreen(
                                 putExtra(Intent.EXTRA_TEXT, shareText)
                                 type = "text/plain"
                             }
-                            context.startActivity(Intent.createChooser(sendIntent, "Share Ikot Abasi Listing"))
+                            try {
+                                context.startActivity(Intent.createChooser(sendIntent, "Share Ikot Abasi Listing"))
+                            } catch (_: ActivityNotFoundException) {
+                                // No share target installed on device
+                            }
                         },
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
@@ -368,7 +373,7 @@ fun PropertyDetailScreen(
                                 .testTag("detail_compare_button"),
                             border = BorderStroke(1.dp, tokens.hairline)
                         ) {
-                            Icon(Icons.Filled.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(if (isCompared) "In Comparison" else "Compare")
                         }

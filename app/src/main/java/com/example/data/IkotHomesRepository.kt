@@ -10,6 +10,7 @@ import com.example.model.ModerationReport
 import com.example.model.PropertyListing
 import com.example.model.UserNotification
 import com.example.model.UserProfile
+import com.example.model.safeDisplayName
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -78,7 +79,7 @@ class IkotHomesRepository(
             if (!snap.exists()) {
                 val profile = UserProfile(
                     userId = uid,
-                    displayName = displayName.ifBlank { "Knart Member" }.take(60),
+                    displayName = safeDisplayName(displayName, "Knart Member"),
                     role = "seeker",
                     verificationStatus = "unverified",
                     preferredTheme = "auto",
@@ -112,7 +113,7 @@ class IkotHomesRepository(
             val docRef = db.collection("users").document(uid)
             docPath = docRef.path
             val updates = mutableMapOf<String, Any>(
-                "displayName" to displayName.trim().ifBlank { "Knart Member" }.take(60),
+                "displayName" to safeDisplayName(displayName, "Knart Member"),
                 "role" to safeRole,
                 "preferredTheme" to preferredTheme,
                 "reducedMotion" to reducedMotion,
@@ -179,12 +180,22 @@ class IkotHomesRepository(
         )
     }
 
-    suspend fun seedOfficialCatalogIfAdmin(): Result<Int> {
+    suspend fun seedOfficialCatalogIfAdmin(onlyIfEmpty: Boolean = false): Result<Int> {
         val user = auth.currentUser ?: return Result.failure(IllegalStateException("Not signed in"))
         if (!AuthManager.isVerifiedAdmin(user)) {
             return Result.failure(SecurityException("Only verified administrators can seed public approved listings."))
         }
         return try {
+            if (onlyIfEmpty) {
+                val existing = db.collection("listings")
+                    .whereEqualTo("moderationStatus", "approved")
+                    .limit(1)
+                    .get()
+                    .await()
+                if (!existing.isEmpty) {
+                    return Result.success(0)
+                }
+            }
             val batch = db.batch()
             val seeds = SeedCatalog.officialListings(adminOwnerId = user.uid)
             for (item in seeds) {
@@ -232,7 +243,10 @@ class IkotHomesRepository(
             docPath = docRef.path
             val sanitized = listing.copy(
                 ownerId = uid,
-                ownerName = listing.ownerName.ifBlank { auth.currentUser?.displayName ?: "Knart Owner" }.take(60),
+                ownerName = safeDisplayName(
+                    listing.ownerName.ifBlank { auth.currentUser?.displayName },
+                    "Knart Owner"
+                ),
                 boundaryVersion = IkotAbasiGeofence.ACTIVE_BOUNDARY_VERSION,
                 moderationStatus = if (isAdmin) "approved" else "pending_review",
                 verificationTier = "none",
@@ -418,7 +432,7 @@ class IkotHomesRepository(
 
             val docRef = db.collection("enquiries").document()
             docPath = docRef.path
-            val senderName = auth.currentUser?.displayName?.ifBlank { "Knart Seeker" } ?: "Knart Seeker"
+            val senderName = safeDisplayName(auth.currentUser?.displayName, "Knart Seeker")
             val appointmentState = if (enquiryType == "viewing" || preferredDate.isNotBlank()) "requested" else "none"
 
             val payload = mapOf(

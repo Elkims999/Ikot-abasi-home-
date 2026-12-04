@@ -22,6 +22,7 @@ import com.example.model.SortOrder
 import com.example.model.UiState
 import com.example.model.UserNotification
 import com.example.model.UserProfile
+import com.example.model.safeDisplayName
 import com.example.ui.theme.ThemeMode
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseUser
@@ -126,7 +127,7 @@ class IkotHomesViewModel(
         }
         // Keep any newly approved owner listings in the catalog as well
         liveOwner.filter { it.moderationStatus == "approved" }.forEach { mergedById[it.id] = it }
-        mergedById.values.sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+        mergedById.values.sortedByDescending { it.createdAt ?: EPOCH_ZERO_TIMESTAMP }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SeedCatalog.officialListings())
 
     val homePaginatedListings: StateFlow<PaginatedListingsResult> = combine(
@@ -168,8 +169,8 @@ class IkotHomesViewModel(
             .catch { emit(emptyList()) },
         _localFallbackEnquiries
     ) { remote, local ->
-        val merged = (remote + local).distinctBy { it.id }
-        merged.sortedByDescending { it.createdAt ?: Timestamp.now() }
+        (remote + local).distinctBy { it.id }
+            .sortedByDescending { it.createdAt ?: EPOCH_ZERO_TIMESTAMP }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val notificationsList: StateFlow<List<UserNotification>> = combine(
@@ -178,7 +179,7 @@ class IkotHomesViewModel(
         _localFallbackNotifications
     ) { remote, local ->
         (remote + local).distinctBy { it.id }
-            .sortedByDescending { it.createdAt ?: Timestamp.now() }
+            .sortedByDescending { it.createdAt ?: EPOCH_ZERO_TIMESTAMP }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val reportsList: StateFlow<List<ModerationReport>> = combine(
@@ -187,7 +188,7 @@ class IkotHomesViewModel(
         _localFallbackReports
     ) { remote, local ->
         (remote + local).distinctBy { it.id }
-            .sortedByDescending { it.createdAt ?: Timestamp.now() }
+            .sortedByDescending { it.createdAt ?: EPOCH_ZERO_TIMESTAMP }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val activeBoundary: StateFlow<BoundaryVersion?> = repository.observeActiveBoundary()
@@ -196,12 +197,9 @@ class IkotHomesViewModel(
 
     init {
         viewModelScope.launch {
-            repository.ensureUserProfile(currentUser.displayName ?: "Knart Member")
+            repository.ensureUserProfile(safeDisplayName(currentUser.displayName, "Knart Member"))
             if (isAdmin) {
-                val approvedSnap = (firestoreApprovedState.value as? UiState.Success)?.data
-                if (approvedSnap.isNullOrEmpty()) {
-                    repository.seedOfficialCatalogIfAdmin()
-                }
+                repository.seedOfficialCatalogIfAdmin(onlyIfEmpty = true)
             }
         }
     }
@@ -276,7 +274,7 @@ class IkotHomesViewModel(
         }
 
         return when (filter.sortOrder) {
-            SortOrder.NEWEST -> filtered.sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            SortOrder.NEWEST -> filtered.sortedByDescending { it.createdAt ?: EPOCH_ZERO_TIMESTAMP }
             SortOrder.PRICE_LOW -> filtered.sortedBy { it.priceNgn }
             SortOrder.PRICE_HIGH -> filtered.sortedByDescending { it.priceNgn }
             SortOrder.MOST_VIEWED -> filtered.sortedByDescending { it.viewCount }
@@ -704,5 +702,6 @@ class IkotHomesViewModel(
 
     private companion object {
         const val TAG = "IkotHomesVM"
+        val EPOCH_ZERO_TIMESTAMP = Timestamp(0, 0)
     }
 }

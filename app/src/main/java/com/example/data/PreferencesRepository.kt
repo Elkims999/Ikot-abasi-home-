@@ -14,9 +14,16 @@ import com.example.geo.IkotAbasiGeofence
 import com.example.model.CurrencyDisplay
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.ikotPrefsDataStore: DataStore<Preferences> by preferencesDataStore(name = "ikot_homes_prefs")
+
+data class SessionPrefs(
+    val explicitlySignedOut: Boolean = false,
+    val lastUid: String = "",
+    val lastDisplayName: String = ""
+)
 
 data class LocalDisplayPrefs(
     val themeMode: ThemeMode = ThemeMode.AUTO,
@@ -57,6 +64,10 @@ class PreferencesRepository(context: Context) {
     private val dataStore = context.applicationContext.ikotPrefsDataStore
 
     private object Keys {
+        val EXPLICITLY_SIGNED_OUT = booleanPreferencesKey("explicitly_signed_out")
+        val LAST_UID = stringPreferencesKey("last_uid")
+        val LAST_DISPLAY_NAME = stringPreferencesKey("last_display_name")
+
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
@@ -88,6 +99,33 @@ class PreferencesRepository(context: Context) {
         val DRAFT_CONDITION = stringPreferencesKey("draft_condition")
         val DRAFT_IMAGE_KEY = stringPreferencesKey("draft_image_key")
         val DRAFT_AMENITIES = stringPreferencesKey("draft_amenities")
+    }
+
+    val sessionPrefs: Flow<SessionPrefs> = dataStore.data.map { prefs ->
+        SessionPrefs(
+            explicitlySignedOut = prefs[Keys.EXPLICITLY_SIGNED_OUT] ?: false,
+            lastUid = prefs[Keys.LAST_UID] ?: "",
+            lastDisplayName = prefs[Keys.LAST_DISPLAY_NAME] ?: ""
+        )
+    }
+
+    suspend fun getSessionPrefsSnapshot(): SessionPrefs = sessionPrefs.first()
+
+    suspend fun recordSignIn(uid: String, displayName: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.EXPLICITLY_SIGNED_OUT] = false
+            prefs[Keys.LAST_UID] = uid
+            if (displayName.isNotBlank()) {
+                prefs[Keys.LAST_DISPLAY_NAME] = displayName.trim().take(60)
+            }
+        }
+    }
+
+    suspend fun recordExplicitSignOut() {
+        dataStore.edit { prefs ->
+            prefs[Keys.EXPLICITLY_SIGNED_OUT] = true
+            prefs[Keys.LAST_UID] = ""
+        }
     }
 
     val displayPrefs: Flow<LocalDisplayPrefs> = dataStore.data.map { prefs ->

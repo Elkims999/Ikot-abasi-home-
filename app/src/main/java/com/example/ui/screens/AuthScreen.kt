@@ -34,25 +34,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import com.example.R
-import com.example.data.AuthManager
 import com.example.data.SeedCatalog
 import com.example.model.CurrencyDisplay
 import com.example.model.formatCurrency
@@ -64,14 +57,13 @@ import com.example.ui.theme.MonochromeBadge
 
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    isSigningIn: Boolean,
+    errorMessage: String?,
+    lastAccountHint: String = "",
+    onGoogleSignInClick: () -> Unit,
+    onDismissError: () -> Unit = {}
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
     val tokens = LocalIkotGlassTokens.current
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
     val previewListings = remember { SeedCatalog.officialListings().take(4) }
 
     Box(
@@ -168,9 +160,13 @@ fun AuthScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
+                            if (lastAccountHint.isNotBlank()) {
+                                MonochromeBadge(text = "Last signed in as $lastAccountHint")
+                            }
+
                             if (errorMessage != null) {
                                 Text(
-                                    text = errorMessage!!,
+                                    text = errorMessage,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier
@@ -183,24 +179,10 @@ fun AuthScreen(
 
                             Button(
                                 onClick = {
-                                    isLoading = true
-                                    errorMessage = null
-                                    AuthManager.onGoogleSignInClicked(
-                                        context = context,
-                                        credentialManager = credentialManager,
-                                        onAuthSuccess = {
-                                            isLoading = false
-                                            onAuthSuccess()
-                                        },
-                                        onAuthError = { msg ->
-                                            isLoading = false
-                                            errorMessage = msg
-                                        },
-                                        scope = scope,
-                                        onAuthCancelled = { isLoading = false }
-                                    )
+                                    onDismissError()
+                                    onGoogleSignInClick()
                                 },
-                                enabled = !isLoading,
+                                enabled = !isSigningIn,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(52.dp)
@@ -212,7 +194,7 @@ fun AuthScreen(
                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                 )
                             ) {
-                                if (isLoading) {
+                                if (isSigningIn) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(22.dp),
                                         color = MaterialTheme.colorScheme.onPrimary,
