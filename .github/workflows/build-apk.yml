@@ -1,4 +1,4 @@
-Name: KNART HOMES Android APK Build & Release
+name: KNART HOMES Android APK Build & Release
 
 on:
   push:
